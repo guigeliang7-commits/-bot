@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>小安 · 管理面板</title>
+<style>
+  :root {
+    --bg: #0f0f0f;
+    --card: #1a1a1a;
+    --card2: #222;
+    --border: #333;
+    --text: #e0e0e0;
+    --text2: #999;
+    --accent: #a78bfa;
+    --accent2: #7c3aed;
+    --red: #f87171;
+    --green: #4ade80;
+    --yellow: #facc15;
+    --blue: #60a5fa;
+    --radius: 10px;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    font-family: -apple-system, "Microsoft YaHei", sans-serif;
+    background: var(--bg); color: var(--text); line-height: 1.6;
+  }
+  .layout { display:flex; min-height:100vh; }
+  .sidebar {
+    width:220px; background:var(--card); border-right:1px solid var(--border);
+    padding:20px 0; position:fixed; top:0; left:0; height:100vh;
+    display:flex; flex-direction:column; z-index:100; overflow-y:auto;
+  }
+  .sidebar-header { padding:0 20px 20px; border-bottom:1px solid var(--border); margin-bottom:8px; }
+  .sidebar-header h1 { font-size:20px; color:var(--accent); }
+  .sidebar-header small { font-size:12px; color:var(--text2); }
+  .nav { flex:1; overflow-y:auto; }
+  .nav-item {
+    display:flex; align-items:center; gap:10px;
+    padding:10px 20px; cursor:pointer; color:var(--text2);
+    border-left:3px solid transparent; font-size:14px; transition: all .15s;
+  }
+  .nav-item:hover { background:var(--card2); color:var(--text); }
+  .nav-item.active { color:var(--accent); background:rgba(167,139,250,.1); border-left-color:var(--accent); }
+  .nav-item .icon { font-size:16px; width:20px; text-align:center; }
+  .main { margin-left:220px; flex:1; padding:24px 32px; max-width:calc(100vw - 220px); overflow-x:hidden; }
+  .page { display:none; }
+  .page.active { display:block; }
+  h2 { font-size:22px; margin-bottom:20px; }
+  h3 { font-size:16px; color:var(--text2); margin-bottom:12px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:16px; margin-bottom:24px; }
+  .card {
+    background:var(--card); border:1px solid var(--border); border-radius:var(--radius);
+    padding:16px 20px;
+  }
+  .card .label { font-size:12px; color:var(--text2); margin-bottom:4px; text-transform:uppercase; letter-spacing:.5px; }
+  .card .value { font-size:24px; font-weight:600; }
+  .card .value.green { color:var(--green); }
+  .card .value.accent { color:var(--accent); }
+  .card .value.blue { color:var(--blue); }
+  .card .value.yellow { color:var(--yellow); }
+  .card .sub { font-size:12px; color:var(--text2); margin-top:4px; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th { text-align:left; color:var(--text2); font-weight:500; padding:8px 12px; border-bottom:1px solid var(--border); }
+  td { padding:8px 12px; border-bottom:1px solid #1f1f1f; }
+  tr:hover td { background:var(--card2); }
+  .badge {
+    display:inline-block; padding:2px 8px; border-radius:12px; font-size:11px; font-weight:500;
+  }
+  .badge.intimate { background:rgba(248,113,113,.2); color:var(--red); }
+  .badge.special { background:rgba(167,139,250,.2); color:var(--accent); }
+  .badge.close { background:rgba(74,222,128,.15); color:var(--green); }
+  .badge.familiar { background:rgba(96,165,250,.15); color:var(--blue); }
+  .badge.stranger { background:rgba(153,153,153,.15); color:var(--text2); }
+  input, select, textarea {
+    background:var(--card2); border:1px solid var(--border); border-radius:6px;
+    padding:8px 12px; color:var(--text); font-size:13px; outline:none;
+    font-family:inherit; width:100%;
+  }
+  input:focus, select:focus, textarea:focus { border-color:var(--accent); }
+  textarea { resize:vertical; min-height:60px; }
+  .btn {
+    display:inline-flex; align-items:center; gap:6px;
+    padding:8px 16px; border-radius:6px; border:none; font-size:13px;
+    cursor:pointer; font-family:inherit; transition:all .15s;
+  }
+  .btn-accent { background:var(--accent); color:#000; }
+  .btn-accent:hover { background:var(--accent2); color:#fff; }
+  .btn-outline { background:transparent; border:1px solid var(--border); color:var(--text); }
+  .btn-outline:hover { border-color:var(--accent); color:var(--accent); }
+  .btn-danger { background:transparent; border:1px solid var(--red); color:var(--red); }
+  .btn-danger:hover { background:var(--red); color:#000; }
+  .btn-sm { padding:4px 10px; font-size:11px; }
+  .flex { display:flex; gap:8px; align-items:center; }
+  .flex-wrap { flex-wrap:wrap; }
+  .flex-between { display:flex; justify-content:space-between; align-items:center; }
+  .mt-16 { margin-top:16px; }
+  .mt-24 { margin-top:24px; }
+  .mb-16 { margin-bottom:16px; }
+  .gap-12 { gap:12px; }
+  .search-box { max-width:320px; }
+  .empty { text-align:center; padding:40px 20px; color:var(--text2); font-size:14px; }
+  .loading { text-align:center; padding:40px; color:var(--text2); }
+  .tag {
+    display:inline-block; padding:1px 6px; border-radius:4px;
+    background:var(--card2); color:var(--text2); font-size:11px; margin:2px;
+  }
+  .tag.mem { color:var(--green); background:rgba(74,222,128,.1); }
+  .detail-section { margin-bottom:24px; }
+  .keyval { display:flex; gap:4px; flex-wrap:wrap; margin-bottom:8px; }
+  .keyval .k { color:var(--text2); font-size:12px; }
+  .keyval .v { font-size:13px; }
+  .mood-block { padding:16px; background:var(--card); border-radius:var(--radius); }
+  .mood-block .mood { font-size:18px; }
+  .mood-block .style { color:var(--text2); font-size:13px; }
+  .config-row {
+    display:flex; align-items:center; justify-content:space-between;
+    padding:10px 12px; border-bottom:1px solid #1f1f1f;
+  }
+  .config-row:hover { background:var(--card2); }
+  .config-row .key { font-size:13px; font-weight:500; }
+  .config-row .val { display:flex; align-items:center; gap:8px; }
+  .config-row input { width:auto; max-width:180px; }
+  .config-row select { width:auto; }
+  .config-row .saved { color:var(--green); font-size:11px; }
+  .toast {
+    position:fixed; bottom:24px; right:24px; padding:12px 20px;
+    border-radius:8px; font-size:13px; z-index:9999;
+    animation: slideIn .3s ease;
+  }
+  .toast.success { background:#064e3b; color:var(--green); border:1px solid var(--green); }
+  .toast.error { background:#450a0a; color:var(--red); border:1px solid var(--red); }
+  @keyframes slideIn { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:none} }
+  .pulse { animation:pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.5} }
+  .tab-row { display:flex; gap:0; margin-bottom:16px; border-bottom:1px solid var(--border); }
+  .tab { padding:8px 16px; cursor:pointer; font-size:13px; color:var(--text2); border-bottom:2px solid transparent; }
+  .tab:hover { color:var(--text); }
+  .tab.active { color:var(--accent); border-bottom-color:var(--accent); }
+  .tab-content { display:none; }
+  .tab-content.active { display:block; }
+  .mem-card {
+    background:var(--card2); border-radius:8px; padding:10px 14px; margin-bottom:8px;
+    display:flex; justify-content:space-between; align-items:flex-start;
+    font-size:13px;
+  }
+  .mem-card .cat { font-size:10px; color:var(--text2); text-transform:uppercase; }
+  .mem-card .content { margin-top:2px; }
+  .mem-card.editing { border:1px solid var(--accent); }
+  code { background:var(--card2); padding:2px 6px; border-radius:4px; font-size:12px; }
+  .api-card {
+    background:var(--card); border:1px solid var(--border); border-radius:var(--radius);
+    padding:16px; margin-bottom:12px;
+  }
+  .api-card h4 { color:var(--accent); margin-bottom:8px; font-size:14px; }
+  .api-grid { display:grid; grid-template-columns:1fr 1fr 1fr auto; gap:8px; align-items:end; }
+  .api-grid label { font-size:11px; color:var(--text2); display:block; margin-bottom:2px; }
+  .narrative-box {
+    background:var(--card); border:1px solid var(--border); border-radius:var(--radius);
+    padding:20px; white-space:pre-wrap; font-size:13px; line-height:1.8; max-height:600px; overflow-y:auto;
+  }
+  .stats-mini { font-size:12px; color:var(--text2); margin-bottom:12px; }
+  @media (max-width:768px) {
+    .sidebar { width:60px; }
+    .sidebar .nav-item span:not(.icon) { display:none; }
+    .sidebar-header h1 { font-size:0; }
+    .sidebar-header h1::first-letter { font-size:20px; }
+    .sidebar-header small { display:none; }
+    .main { margin-left:60px; padding:16px; max-width:calc(100vw - 60px); }
+    .grid { grid-template-columns:repeat(2,1fr); }
+    .api-grid { grid-template-columns:1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="sidebar-header"><h1>小安面板</h1><small>Bot Management</small></div>
+    <nav class="nav">
+      <div class="nav-item active" data-page="dashboard"><span class="icon">&#x1F4CA;</span><span>仪表盘</span></div>
+      <div class="nav-item" data-page="users"><span class="icon">&#x1F465;</span><span>用户管理</span></div>
+      <div class="nav-item" data-page="memory"><span class="icon">&#x1F9E0;</span><span>记忆管理</span></div>
+      <div class="nav-item" data-page="chatlog"><span class="icon">&#x1F4AC;</span><span>对话日志</span></div>
+      <div class="nav-item" data-page="persona"><span class="icon">&#x1F3AD;</span><span>人设配置</span></div>
+      <div class="nav-item" data-page="apiconfig"><span class="icon">&#x1F517;</span><span>API 配置</span></div>
+      <div class="nav-item" data-page="config-page"><span class="icon">&#x2699;</span><span>系统配置</span></div>
+    </nav>
+    <div style="padding:12px 20px;border-top:1px solid var(--border);">
+      <div style="font-size:11px;color:var(--text2);margin-bottom:8px;">
+        <div id="status-dot" style="display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--red);margin-right:6px;"></div>
+        <span id="status-text">未知</span>
+      </div>
+      <div class="flex" style="gap:4px">
+        <button class="btn btn-accent btn-sm" onclick="botAction('start')" id="btn-start" style="flex:1;font-size:11px;">启动</button>
+        <button class="btn btn-danger btn-sm" onclick="botAction('stop')" id="btn-stop" style="flex:1;font-size:11px;">停止</button>
+        <button class="btn btn-outline btn-sm" onclick="botAction('restart')" id="btn-restart" style="font-size:11px;">重启</button>
+      </div>
+    </div>
+  </aside>
+  <main class="main" id="main-content">
+
+    <!-- ====== 仪表盘 ====== -->
+    <div class="page active" id="page-dashboard">
+      <div class="flex-between mb-16"><h2>仪表盘</h2><button class="btn btn-outline btn-sm" onclick="refreshDashboard()">刷新</button></div>
+      <div class="grid" id="dash-cards"></div>
+      <div class="mood-block mb-16" id="mood-block"></div>
+      <h3>活跃用户</h3>
+      <table id="active-table"><thead><tr><th>用户</th><th>QQ号</th><th>最近活跃</th><th>场景</th><th>等待回复</th></tr></thead><tbody></tbody></table>
+    </div>
+
+    <!-- ====== 用户管理 ====== -->
+    <div class="page" id="page-users">
+      <h2>用户管理</h2>
+      <div class="flex gap-12 mb-16">
+        <input class="search-box" id="user-search" placeholder="搜索用户名或QQ号..." oninput="searchUsers()">
+        <select id="user-sort" onchange="loadUserList()">
+          <option value="interaction_count">互动次数</option><option value="fact_count">记忆条数</option>
+          <option value="trust_score">信任分</option><option value="emotional_bond">情感羁绊</option>
+          <option value="name">名字</option>
+        </select>
+        <button class="btn btn-outline btn-sm" onclick="loadUserList()">排序</button>
+      </div>
+      <div id="user-list-container"></div>
+      <div id="user-detail" style="display:none;" class="mt-24"></div>
+    </div>
+
+    <!-- ====== 记忆管理 ====== -->
+    <div class="page" id="page-memory">
+      <h2>记忆管理</h2>
+      <p style="color:var(--text2);font-size:13px;margin-bottom:16px;">管理小安自己的记忆和用户的记忆。</p>
+
+      <div class="tab-row">
+        <div class="tab active" data-tab="memtab-self" onclick="switchMemTab('memtab-self')">小安的自我记忆</div>
+        <div class="tab" data-tab="memtab-user" onclick="switchMemTab('memtab-user')">用户记忆</div>
+      </div>
+
+      <!-- 自我记忆 -->
+      <div class="tab-content active" id="memtab-self">
+        <div class="flex gap-12 mb-16">
+          <button class="btn btn-accent btn-sm" onclick="loadSelfMemory()">加载自我记忆</button>
+          <button class="btn btn-outline btn-sm" onclick="forceSelfConsolidate()">立即整理</button>
+        </div>
+        <div id="selfmem-stats" class="stats-mini"></div>
+
+        <div class="tab-row">
+          <div id="selfmem-tabs" style="display:flex;gap:0;flex-wrap:wrap;"></div>
+        </div>
+        <div class="flex gap-12 mb-16 mt-16">
+          <input id="selfmem-search" placeholder="搜索记忆..." style="max-width:240px" oninput="filterSelfMem()">
+          <button class="btn btn-outline btn-sm" onclick="addSelfMem()">+ 添加条目</button>
+        </div>
+        <div id="selfmem-list"></div>
+      </div>
+
+      <!-- 用户记忆 -->
+      <div class="tab-content" id="memtab-user">
+        <div class="flex gap-12 mb-16">
+          <input class="search-box" id="mem-user-uid" placeholder="输入QQ号">
+          <button class="btn btn-accent btn-sm" onclick="loadUserMemoryDetail()">加载用户记忆</button>
+        </div>
+        <div id="usermem-detail"></div>
+      </div>
+    </div>
+
+    <!-- ====== 对话日志 ====== -->
+    <div class="page" id="page-chatlog">
+      <h2>对话日志</h2>
+      <div class="flex gap-12 mb-16">
+        <input class="search-box" id="log-uid" placeholder="输入QQ号查看对话..." onkeydown="if(event.key==='Enter')loadChatLog()">
+        <button class="btn btn-accent btn-sm" onclick="loadChatLog()">查看</button>
+        <button class="btn btn-outline btn-sm" onclick="loadTodayOverview()">今日概览</button>
+      </div>
+      <div id="chatlog-content" class="empty">输入QQ号查看今天的对话记录</div>
+    </div>
+
+    <!-- ====== 人设配置 ====== -->
+    <div class="page" id="page-persona">
+      <h2>人设配置</h2>
+      <p style="color:var(--text2);font-size:13px;margin-bottom:16px;">
+        自定义小安的人设。启用后将覆盖系统默认人设，所有聊天中生效。
+      </p>
+      <div class="card mb-16">
+        <div class="config-row">
+          <span class="key">启用人设</span>
+          <div class="val"><select id="persona-enabled" onchange="savePersonaEnabled()"><option value="false">关闭（使用默认人设）</option><option value="true">启用（使用下方自定义人设）</option></select></div>
+        </div>
+        <div class="config-row">
+          <span class="key">Bot 名称</span>
+          <div class="val"><input id="persona-name" value="小安" onchange="savePersonaField('name')" style="max-width:180px;"></div>
+        </div>
+        <div class="config-row">
+          <span class="key">简述</span>
+          <div class="val"><input id="persona-desc" placeholder="一句话描述小安" onchange="savePersonaField('description')" style="max-width:300px;"><span class="saved" id="saved-persona-desc"></span></div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>完整人设文本</h3>
+        <p style="color:var(--text2);font-size:11px;margin-bottom:8px;">写下小安的身份、性格、说话习惯、规则等。此文本将替换默认系统人设。</p>
+        <textarea id="persona-prompt" style="min-height:400px;font-size:13px;" oninput="autoSavePersona()" placeholder="你是小安...&#10;&#10;## 你是谁&#10;...&#10;&#10;## 你的性格&#10;..."></textarea>
+        <div class="flex gap-12 mt-16">
+          <button class="btn btn-accent btn-sm" onclick="savePersona()">保存人设</button>
+          <button class="btn btn-outline btn-sm" onclick="loadPersona()">重新加载</button>
+          <span id="saved-persona" class="saved"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ====== API 配置 ====== -->
+    <div class="page" id="page-apiconfig">
+      <h2>API 配置</h2>
+      <p style="color:var(--text2);font-size:13px;margin-bottom:16px;">为不同功能配置独立的 API。留空则使用默认配置。勾选"启用"后保存。</p>
+      <div id="api-cards"></div>
+      <button class="btn btn-accent mt-16" onclick="saveAllApi()">保存全部 API 配置</button>
+      <span id="saved-api" class="saved" style="margin-left:12px;"></span>
+    </div>
+
+    <!-- ====== 系统配置 ====== -->
+    <div class="page" id="page-config-page">
+      <h2>系统配置</h2>
+      <p style="color:var(--text2);font-size:13px;margin-bottom:16px;">修改后自动保存。</p>
+      <div id="config-list"></div>
+    </div>
+  </main>
+</div>
+
+<div id="toast-container"></div>
+
+<script>
+const API = '/web/api';
+
+async function get(path) {
+  const r = await fetch(API + path);
+  if (!r.ok) throw new Error(await r.text());
+  return r.json();
+}
+async function del(path) {
+  const r = await fetch(API + path, { method: 'DELETE' });
+  if (!r.ok) throw new Error(await r.text());
+  return r.json();
+}
+async function put(path, body) {
+  const r = await fetch(API + path, {
+    method: 'PUT', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body),
+  });
+  if (!r.ok) throw new Error(await r.text());
+  return r.json();
+}
+async function post(path, body) {
+  const r = await fetch(API + path, {
+    method: 'POST', headers: body?{'Content-Type':'application/json'}:{}, body: body?JSON.stringify(body):undefined,
+  });
+  if (!r.ok) throw new Error(await r.text());
+  return r.json();
+}
+
+function toast(msg, type='success') {
+  const el = document.getElementById('toast-container');
+  const t = document.createElement('div');
+  t.className = 'toast ' + type; t.textContent = msg;
+  el.appendChild(t); setTimeout(() => t.remove(), 3000);
+}
+
+function esc(s) {
+  if (s===null||s===undefined) return '';
+  const d = document.createElement('div'); d.textContent = String(s); return d.innerHTML;
+}
+
+// ── 导航 ──
+document.querySelectorAll('.nav-item').forEach(item => {
+  item.addEventListener('click', () => {
+    document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+    item.classList.add('active');
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    const page = document.getElementById('page-' + item.dataset.page);
+    if (page) page.classList.add('active');
+    if (item.dataset.page === 'dashboard') refreshDashboard();
+    if (item.dataset.page === 'users') loadUserList();
+    if (item.dataset.page === 'memory') loadMemoryPage();
+    if (item.dataset.page === 'persona') loadPersona();
+    if (item.dataset.page === 'apiconfig') loadApiConfig();
+    if (item.dataset.page === 'config-page') loadConfig();
+  });
+});
+
+// ── 仪表盘 ──
+async function refreshDashboard() {
+  try {
+    const d = await get('/dashboard');
+    const s = d.stats;
+    const cards = [
+      {label:'总消息',value:s.total_msgs,sub:`回复 ${s.total_replies} 条`},
+      {label:'用户数',value:d.user_count,sub:`共 ${d.total_facts} 条记忆`,cls:'accent'},
+      {label:'活跃用户',value:d.active_users,sub:'最近在线',cls:'green'},
+      {label:'错误次数',value:s.errors||0,sub:`运行 ${d.stats.uptime}`},
+      {label:'图片发送',value:s.img_sends},{label:'思考调用',value:s.think_calls,cls:'blue'},
+      {label:'沉默决策',value:s.silences},{label:'语音关闭',value:d.voice_off_count,cls:'yellow'},
+    ];
+    document.getElementById('dash-cards').innerHTML = cards.map(c =>
+      `<div class="card"><div class="label">${c.label}</div><div class="value ${c.cls||''}">${c.value}</div><div class="sub">${c.sub}</div></div>`
+    ).join('');
+    document.getElementById('mood-block').innerHTML = `<div class="mood">${d.mood.mood}</div><div class="style">${d.mood.style}</div>`;
+    const tbody = document.querySelector('#active-table tbody');
+    if(d.active_list.length===0) tbody.innerHTML='<tr><td colspan="5" class="empty">暂无活跃用户</td></tr>';
+    else tbody.innerHTML=d.active_list.map(a=>
+      `<tr><td>${esc(a.name)}</td><td>${a.uid}</td><td>${a.gap_str}</td><td>${a.is_group?'群聊'+a.gid:'私聊'}</td><td>${a.awaiting_reply?'⏳':''}</td></tr>`
+    ).join('');
+    document.getElementById('status-dot').style.background='var(--green)';
+    document.getElementById('status-text').textContent='运行中';
+  } catch(e) {
+    document.getElementById('status-dot').style.background='var(--red)';
+    document.getElementById('status-text').textContent='离线';
+  }
+}
+
+// ── 用户管理 ──
+async function loadUserList(q) {
+  const sort = document.getElementById('user-sort').value;
+  const data = q ? await get(`/search/users?q=${encodeURIComponent(q)}`) : await get(`/users?sort_by=${sort}`);
+  const users = q ? data.results : data.users;
+  const c = document.getElementById('user-list-container');
+  if(!users||users.length===0){c.innerHTML='<div class="empty">暂无数据</div>';return;}
+  c.innerHTML=`<table><thead><tr><th>名字</th><th>QQ号</th><th>关系</th><th>互动</th><th>记忆</th><th>信任</th><th>羁绊</th><th>操作</th></tr></thead><tbody>
+    ${users.map(u=>`<tr><td><strong>${esc(u.name)}</strong></td><td>${u.uid}</td>
+      <td><span class="badge ${u.relationship}">${u.relationship}</span></td><td>${u.interaction_count}</td>
+      <td>${u.fact_count}/${u.long_term_count}</td><td>${u.trust_score}</td><td>${u.emotional_bond}</td>
+      <td><button class="btn btn-outline btn-sm" onclick="viewUser('${u.uid}')">详情</button></td></tr>`).join('')}
+  </tbody></table>`;
+}
+async function searchUsers(){const q=document.getElementById('user-search').value.trim();q?loadUserList(q):loadUserList();}
+
+async function viewUser(uid) {
+  const u = await get('/users/'+uid);
+  const detail = document.getElementById('user-detail'); detail.style.display='block';
+  const rel = u.relationship;
+  detail.innerHTML=`
+    <div class="flex-between mb-16"><h3>${esc(u.name)} (${u.uid})</h3>
+      <div class="flex gap-12"><button class="btn btn-outline btn-sm" onclick="viewUserMemoryDetail('${uid}')">记忆详情</button>
+      <button class="btn btn-outline btn-sm" onclick="document.getElementById('user-detail').style.display='none'">关闭</button></div></div>
+    <div class="grid"><div class="card"><div class="label">关系</div><div class="value accent">${rel.level}</div></div>
+      <div class="card"><div class="label">互动</div><div class="value">${rel.interaction_count}</div></div>
+      <div class="card"><div class="label">信任</div><div class="value blue">${rel.trust_score}</div></div>
+      <div class="card"><div class="label">羁绊</div><div class="value">${rel.emotional_bond}</div></div></div>
+    <div class="keyval mt-16"><span class="k">兴趣：</span><span class="v">${(u.profile.interests||[]).join(', ')||'无'}</span></div>
+    <div class="mt-24"><div class="tab-row">
+      <div class="tab active" data-tab="tab-facts" onclick="switchTab('tab-facts',this)">事实 (${u.facts.length})</div>
+      <div class="tab" data-tab="tab-short" onclick="switchTab('tab-short',this)">短期 (${u.short_term.length})</div>
+      <div class="tab" data-tab="tab-long" onclick="switchTab('tab-long',this)">长期</div>
+      <div class="tab" data-tab="tab-summary" onclick="switchTab('tab-summary',this)">摘要</div></div>
+    <div class="tab-content active" id="tab-facts">${u.facts.length?u.facts.map((f,i)=>`<div class="mem-card"><div><span class="cat">${esc(f.category||'')}</span><div class="content">${esc(typeof f==='string'?f:(f.content||''))}</div></div><button class="btn btn-danger btn-sm" onclick="deleteMemByIndex('${uid}',${i},'facts')">删</button></div>`).join(''):'<div class="empty">暂无</div>'}</div>
+    <div class="tab-content" id="tab-short">${u.short_term.length?u.short_term.map(m=>`<div class="mem-card"><div>${esc(JSON.stringify(m))}</div></div>`).join(''):'<div class="empty">暂无</div>'}</div>
+    <div class="tab-content" id="tab-long">${(u.long_term_snapshots||[]).length?u.long_term_snapshots.map(m=>`<div class="mem-card"><div>${esc(JSON.stringify(m))}</div></div>`).join(''):'<div class="empty">暂无</div>'}</div>
+    <div class="tab-content" id="tab-summary">${u.summaries.length?u.summaries.map(s=>`<div class="mem-card"><div>${esc(typeof s==='string'?s:(s.summary||''))}</div></div>`).join(''):'<div class="empty">暂无</div>'}</div></div>
+    <div class="mt-24"><h3>删除记忆</h3><div class="flex gap-12"><input id="mem-del-kw-${uid}" style="max-width:200px" placeholder="关键词..."><button class="btn btn-danger btn-sm" onclick="deleteMem('${uid}')">删除</button></div></div>
+  `; detail.scrollIntoView({behavior:'smooth'});
+}
+
+function switchTab(tabId,el){const p=el.parentElement;p.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));el.classList.add('active');const c=p.parentElement;c.querySelectorAll('.tab-content').forEach(t=>t.classList.remove('active'));document.getElementById(tabId).classList.add('active');}
+async function deleteMem(uid){const kw=document.getElementById('mem-del-kw-'+uid).value.trim();if(!kw){toast('请输入关键词','error');return;}if(!confirm(`确定删除 ${uid} 含 "${kw}" 的记忆？`))return;await del(`/users/${uid}/memory?keyword=${encodeURIComponent(kw)}`);toast('已删除');viewUser(uid);}
+async function deleteMemByIndex(uid,idx,type){if(!confirm('确定删除？'))return;await del(`/users/${uid}/memory/${idx}?mem_type=${type}`);toast('已删除');viewUser(uid);}
+
+// ── 记忆管理 ──
+let selfMemoryData = null;
+let selfMemActiveCategory = 'all';
+
+async function loadMemoryPage() {
+  loadSelfMemory();
+}
+
+async function loadSelfMemory() {
+  try {
+    const d = await get('/self-memory');
+    selfMemoryData = d.data;
+    const stats = d.stats;
+    document.getElementById('selfmem-stats').innerHTML =
+      `总条目: ${stats.total_active} | 待处理矛盾: ${stats.pending_conflicts} | 历史冲突: ${stats.total_conflict_log} | 更新: ${stats.last_updated||'?'}`;
+    renderSelfMemTabs(stats.by_category);
+    renderSelfMemList(selfMemActiveCategory);
+  } catch(e) { toast('加载自我记忆失败: '+e.message,'error'); }
+}
+
+function renderSelfMemTabs(byCat) {
+  const cats = ['all', ...Object.keys(byCat||{})];
+  const labels = {'all':'全部','identity.core_facts':'身份','identity.age_related':'年龄','preferences':'偏好','experiences':'经历','opinions':'观点','habits':'习惯','capabilities':'能力','relationships_described':'关系','personal_history':'个人历史','daily_states':'日常状态'};
+  document.getElementById('selfmem-tabs').innerHTML = cats.map(c => {
+    const count = c==='all' ? (Object.values(byCat||{}).reduce((a,b)=>a+b,0)) : (byCat[c]||0);
+    return `<div class="tab ${selfMemActiveCategory===c?'active':''}" data-cat="${c}" onclick="selfMemActiveCategory='${c}';document.querySelectorAll('#selfmem-tabs .tab').forEach(t=>t.classList.remove('active'));this.classList.add('active');renderSelfMemList('${c}')">${labels[c]||c} (${count})</div>`;
+  }).join('');
+  if(cats.length<=1){
+    document.getElementById('selfmem-tabs').innerHTML='<div style="color:var(--text2);font-size:12px;padding:8px 0">暂无记忆，聊天后自动生成</div>';
+  }
+}
+
+function renderSelfMemList(cat) {
+  selfMemActiveCategory = cat;
+  const data = selfMemoryData;
+  let entries = [];
+  if (cat === 'all') {
+    const id = data.identity||{};
+    for (const sub of ['core_facts','physical','age_related','origin']) (id[sub]||[]).forEach(e => entries.push({...e,_cat:'identity.'+sub}));
+    for (const k of ['experiences','preferences','opinions','habits','capabilities','relationships_described','personal_history','daily_states'])
+      (data[k]||[]).forEach(e => entries.push({...e,_cat:k}));
+  } else if (cat.startsWith('identity.')) {
+    entries = (data.identity||{})[cat.split('.')[1]]||[];
+    entries.forEach(e=>e._cat=cat);
+  } else {
+    entries = (data[cat]||[]).map(e=>({...e,_cat:cat}));
+  }
+  // filter superseded
+  entries = entries.filter(e=>!e.superseded);
+  // search
+  const q = (document.getElementById('selfmem-search')?.value||'').toLowerCase();
+  if (q) entries = entries.filter(e=>(e.content||'').toLowerCase().includes(q));
+
+  const html = entries.length === 0
+    ? '<div class="empty">暂无记忆</div>'
+    : entries.map(e => {
+        const id = e.id||'';
+        const content = esc((e.content||'').substring(0,200));
+        const cat = e._cat||'';
+        const count = e.confirmed_count||1;
+        const time = (e.first_stated||'').substring(0,16);
+        return `<div class="mem-card" id="sm-${id}">
+          <div style="flex:1">
+            <span class="cat">${cat} | ${time} | 确认${count}次</span>
+            <div class="content" id="sm-content-${id}">${content}</div>
+          </div>
+          <div class="flex" style="gap:4px">
+            <button class="btn btn-outline btn-sm" onclick="editSelfMem('${id}','${cat}')">编辑</button>
+            <button class="btn btn-danger btn-sm" onclick="deleteSelfMem('${id}','${cat}')">删</button>
+          </div>
+        </div>`;
+      }).join('');
+  document.getElementById('selfmem-list').innerHTML = html;
+}
+
+function filterSelfMem() { renderSelfMemList(selfMemActiveCategory); }
+
+async function deleteSelfMem(id, cat) {
+  if (!confirm('确定删除此自我记忆？')) return;
+  try {
+    await put('/self-memory', {action:'delete', id, category:cat});
+    toast('已删除'); loadSelfMemory();
+  } catch(e) { toast('删除失败: '+e.message,'error'); }
+}
+
+function editSelfMem(id, cat) {
+  const el = document.getElementById('sm-content-'+id);
+  const old = el.textContent;
+  el.innerHTML = `<div class="flex gap-12"><input value="${esc(old)}" id="sm-edit-${id}" style="flex:1"><button class="btn btn-accent btn-sm" onclick="saveSelfMem('${id}','${cat}')">保存</button><button class="btn btn-outline btn-sm" onclick="loadSelfMemory()">取消</button></div>`;
+}
+
+async function saveSelfMem(id, cat) {
+  const content = document.getElementById('sm-edit-'+id).value.trim();
+  if (!content) return;
+  try {
+    await put('/self-memory', {action:'edit', id, content, category:cat});
+    toast('已保存'); loadSelfMemory();
+  } catch(e) { toast('保存失败: '+e.message,'error'); }
+}
+
+async function addSelfMem() {
+  const content = prompt('输入新记忆内容：');
+  if (!content) return;
+  const cat = prompt('输入分类 (如: preferences, experiences, habits):', 'experiences');
+  if (!cat) return;
+  try {
+    await put('/self-memory', {action:'add', content, category:cat, confidence:0.7, is_permanent:true});
+    toast('已添加'); loadSelfMemory();
+  } catch(e) { toast('添加失败: '+e.message,'error'); }
+}
+
+async function forceSelfConsolidate() {
+  try { await post('/self-memory/consolidate'); toast('整理任务已启动'); }
+  catch(e) { toast('启动失败: '+e.message,'error'); }
+}
+
+function switchMemTab(tabId) {
+  document.querySelectorAll('#page-memory .tab-row:first-child .tab').forEach(t=>t.classList.remove('active'));
+  document.querySelector(`[data-tab="${tabId}"]`).classList.add('active');
+  document.querySelectorAll('#page-memory > .tab-content').forEach(c=>c.classList.remove('active'));
+  document.getElementById(tabId).classList.add('active');
+}
+
+// ── 用户记忆详情 ──
+async function viewUserMemoryDetail(uid) {
+  try {
+    const d = await get(`/users/${uid}/memory-detail`);
+    const cons = d.consolidated_profile || {};
+    const html = `
+      <h3>${esc(d.name)} (${d.uid}) — 记忆详情</h3>
+      ${cons.narrative?`<div class="card mb-16"><h3>LLM 整理档案</h3><div class="narrative-box">${esc(cons.narrative)}</div><div class="stats-mini mt-16">基于 ${cons.raw_entry_count||0} 条记忆, 整理于 ${(cons.generated_at||'').substring(0,16)}</div></div>`:''}
+      <div class="grid"><div class="card"><div class="label">事实记忆</div><div class="value">${(d.facts||[]).length}</div></div>
+        <div class="card"><div class="label">长期记忆</div><div class="value">${(d.long_term||[]).length}</div></div>
+        <div class="card"><div class="label">短期记忆</div><div class="value">${(d.short_term||[]).length}</div></div></div>
+      <div class="tab-row"><div class="tab active" data-tab="ud-facts" onclick="switchTab('ud-facts',this)">事实 (${(d.facts||[]).length})</div>
+        <div class="tab" data-tab="ud-long" onclick="switchTab('ud-long',this)">长期 (${(d.long_term||[]).length})</div></div>
+      <div class="tab-content active" id="ud-facts">${renderUserMemList(uid,d.facts||[],'facts')}</div>
+      <div class="tab-content" id="ud-long">${renderUserMemList(uid,d.long_term||[],'long_term')}</div>
+      <div class="mt-16"><button class="btn btn-accent btn-sm" onclick="triggerUserConsolidate('${uid}')">整理用户记忆</button></div>
+    `;
+    document.getElementById('user-detail').innerHTML = html;
+    document.getElementById('user-detail').style.display = 'block';
+    document.getElementById('user-detail').scrollIntoView({behavior:'smooth'});
+  } catch(e) { toast('加载失败: '+e.message,'error'); }
+}
+
+function renderUserMemList(uid, entries, source) {
+  if (!entries||entries.length===0) return '<div class="empty">暂无</div>';
+  return entries.map(e => {
+    const id = e.id||'';
+    return `<div class="mem-card"><div style="flex:1"><span class="cat">${esc(e.category||'')} | ${(e.created_at||'').substring(0,16)}</span><div class="content">${esc(e.content||'')}</div></div>
+      <button class="btn btn-danger btn-sm" onclick="deleteUserMem('${uid}','${id}','${source}')">删</button></div>`;
+  }).join('');
+}
+
+async function deleteUserMem(uid, id, source) {
+  if (!confirm('确定删除？')) return;
+  try { await put(`/users/${uid}/memory-detail`,{action:'delete',id,source}); toast('已删除'); viewUserMemoryDetail(uid); }
+  catch(e) { toast('删除失败: '+e.message,'error'); }
+}
+
+async function triggerUserConsolidate(uid) {
+  try { await post(`/users/${uid}/consolidate`); toast('整理任务已启动'); }
+  catch(e) { toast('启动失败: '+e.message,'error'); }
+}
+
+async function loadUserMemoryDetail() {
+  const uid = document.getElementById('mem-user-uid').value.trim();
+  if (!uid) { toast('请输入QQ号','error'); return; }
+  try {
+    const d = await get(`/users/${uid}/memory-detail`);
+    const el = document.getElementById('usermem-detail');
+    el.innerHTML = `<h3>${esc(d.name)} (${d.uid})</h3>
+      <div class="grid"><div class="card"><div class="label">事实</div><div class="value">${(d.facts||[]).length}</div></div>
+        <div class="card"><div class="label">长期</div><div class="value">${(d.long_term||[]).length}</div></div></div>
+      <div class="mt-16"><strong>事实记忆</strong><br>${(d.facts||[]).slice(0,20).map(e=>`<div class="mem-card"><div>${esc(e.content||'')}<br><span class="cat">${esc(e.category||'')} | ${(e.created_at||'').substring(0,16)}</span></div></div>`).join('')}</div>
+      <button class="btn btn-accent btn-sm mt-16" onclick="document.getElementById('mem-user-uid').value='${uid}';viewUserMemoryDetail('${uid}')">查看完整详情</button>`;
+  } catch(e) { toast('加载失败: '+e.message,'error'); }
+}
+
+// ── 对话日志 ──
+async function loadChatLog() {
+  const uid=document.getElementById('log-uid').value.trim();
+  if(!uid){toast('请输入QQ号','error');return;}
+  const d=await get(`/chat-log?uid=${uid}`);const el=document.getElementById('chatlog-content');
+  if(!d.messages||d.messages.length===0){el.innerHTML='<div class="empty">今天没有和TA聊过</div>';return;}
+  el.innerHTML=`<h3>${esc(d.name)} (${d.uid}) — ${d.date} 共${d.count}条</h3>${d.messages.map(m=>`<div class="mem-card"><div><span class="cat">${m.time||''}</span><div><strong>用户:</strong> ${esc(m.user||'')}</div><div style="color:var(--accent)"><strong>小安:</strong> ${esc(m.bot||'')}</div></div></div>`).join('')}`;
+}
+async function loadTodayOverview(){const d=await get('/chat-log');document.getElementById('chatlog-content').innerHTML=`<h3>今日概览</h3><pre style="white-space:pre-wrap;font-size:13px;color:var(--text2);">${esc(d.overview||'暂无')}</pre>`;}
+
+// ── 人设配置 ──
+let personaTimer = null;
+async function loadPersona() {
+  try {
+    const cfg = await get('/runtime-config');
+    const p = cfg.persona||{};
+    document.getElementById('persona-enabled').value = p.enabled ? 'true' : 'false';
+    document.getElementById('persona-name').value = p.name||'小安';
+    document.getElementById('persona-desc').value = p.description||'';
+    document.getElementById('persona-prompt').value = p.full_prompt||'';
+  } catch(e) { toast('加载人设失败: '+e.message,'error'); }
+}
+
+async function savePersona() {
+  try {
+    const cfg = await get('/runtime-config');
+    cfg.persona = cfg.persona||{};
+    cfg.persona.enabled = document.getElementById('persona-enabled').value === 'true';
+    cfg.persona.name = document.getElementById('persona-name').value.trim();
+    cfg.persona.description = document.getElementById('persona-desc').value.trim();
+    cfg.persona.full_prompt = document.getElementById('persona-prompt').value;
+    await put('/runtime-config', cfg);
+    document.getElementById('saved-persona').textContent = '✓ 已保存';
+    setTimeout(() => document.getElementById('saved-persona').textContent='', 2000);
+    toast('人设已保存');
+  } catch(e) { toast('保存失败: '+e.message,'error'); }
+}
+
+async function savePersonaEnabled() { await savePersona(); }
+async function savePersonaField(field) {
+  try {
+    const cfg = await get('/runtime-config');
+    cfg.persona = cfg.persona||{};
+    cfg.persona[field] = document.getElementById('persona-'+(field==='description'?'desc':'name')).value.trim();
+    await put('/runtime-config', cfg);
+    document.getElementById('saved-persona-'+field).textContent = '✓';
+    setTimeout(() => {const el=document.getElementById('saved-persona-'+field);if(el)el.textContent='';}, 1500);
+  } catch(e) { toast('保存失败','error'); }
+}
+
+function autoSavePersona() {
+  clearTimeout(personaTimer);
+  personaTimer = setTimeout(savePersona, 3000);
+}
+
+// ── API 配置 ──
+const API_TYPES = [
+  {key:'chat',label:'💬 对话模型',desc:'最主要的模型，日常聊天、回复都用这个。如果这里配了 API，会把默认的对话 API 换掉。',usage:'每条消息都会调用'},
+  {key:'think',label:'🧠 思考模型',desc:'遇到复杂问题（数学、编程、深度推理）时自动切换的模型。可以配一个推理能力更强的。',usage:'仅在需要深度推理时调用'},
+  {key:'vision',label:'👁 视觉模型',desc:'用来"看"图片的模型。用户发截图、照片时，会调这个来理解图片内容。',usage:'收到图片时调用'},
+  {key:'embedding',label:'🔍 语义检索模型',desc:'把聊天记忆变成向量，让 bot 能"理解意思"找到相关记忆。配免费的 embedding 模型就行。',usage:'记忆召回时调用'},
+  {key:'consolidation',label:'📝 记忆整理模型',desc:'定期用 LLM 把碎片记忆整理成结构化档案。可以配个便宜点的模型省 token。',usage:'每20条新记忆/每2小时调用'},
+  {key:'image_gen',label:'🎨 AI 生图模型',desc:'画图用的。用户说"帮我画个XX"时调用。需要支持图片生成的 API。',usage:'用户要求画图时调用'},
+  {key:'tts',label:'🔊 TTS 语音模型',desc:'文字转语音。把 bot 的文字回复变成语音发出去。',usage:'语音回复时调用'},
+];
+
+async function loadApiConfig() {
+  try {
+    const cfg = await get('/runtime-config');
+    const apis = cfg.api||{};
+    document.getElementById('api-cards').innerHTML = API_TYPES.map(t => {
+      const a = apis[t.key]||{};
+      return `<div class="api-card">
+        <div class="flex-between" style="margin-bottom:12px">
+          <div><h4>${t.label}</h4><p style="color:var(--text2);font-size:12px;">${t.desc}</p></div>
+          <div style="text-align:right">
+            <span class="tag" style="font-size:10px;color:${a.enabled?'var(--green)':'var(--text2)'}">${a.enabled?'✅ 已启用':'⏹ 未启用'}</span>
+            <div style="font-size:10px;color:var(--text2);margin-top:4px">${t.usage}</div>
+          </div>
+        </div>
+        <div class="api-grid" style="grid-template-columns:1fr 1fr 1fr auto">
+          <div><label>🔑 API Key</label><input type="password" id="api-${t.key}-key" value="${esc(a.api_key||'')}" placeholder="留空=用默认"></div>
+          <div><label>🌐 Base URL</label><input id="api-${t.key}-url" value="${esc(a.base_url||'')}" placeholder="留空=用默认"></div>
+          <div><label>🧩 模型名</label><input id="api-${t.key}-model" value="${esc(a.model||'')}" placeholder="留空=用默认"></div>
+          <div style="display:flex;flex-direction:column;align-items:center;gap:4px;padding-top:18px">
+            <label style="font-size:12px;color:var(--text2);display:flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap">
+              <input type="checkbox" id="api-${t.key}-enabled" ${a.enabled?'checked':''}> 启用此API</label>
+            <span style="font-size:10px;color:var(--text2)">勾选后才生效</span>
+          </div>
+        </div>
+      </div>`;
+    }).join('');
+  } catch(e) { toast('加载失败: '+e.message,'error'); }
+}
+
+async function saveAllApi() {
+  try {
+    const cfg = await get('/runtime-config');
+    cfg.api = cfg.api||{};
+    for (const t of API_TYPES) {
+      cfg.api[t.key] = {
+        api_key: document.getElementById('api-'+t.key+'-key').value.trim(),
+        base_url: document.getElementById('api-'+t.key+'-url').value.trim(),
+        model: document.getElementById('api-'+t.key+'-model').value.trim(),
+        enabled: document.getElementById('api-'+t.key+'-enabled').checked,
+      };
+    }
+    await put('/runtime-config', cfg);
+    document.getElementById('saved-api').textContent = '✓ 已保存';
+    setTimeout(() => document.getElementById('saved-api').textContent='', 2000);
+    toast('API 配置已保存');
+  } catch(e) { toast('保存失败: '+e.message,'error'); }
+}
+
+// ── 系统配置 ──
+// 中文标签映射
+const CONFIG_LABELS = {
+  MASTER_IDS:'主人QQ号',MASTER_NAMES:'主人名字映射',DEBOUNCE:'消息合并窗口(秒)',BOT_NAME:'机器人名称',
+  MAX_CONTEXT:'最大对话轮数',CONTEXT_TRIM_GAP:'上下文重置间隔(秒)',CONTEXT_COMPRESS_THRESHOLD:'上下文压缩阈值',CONTEXT_COMPRESS_KEEP:'压缩保留条数',API_HISTORY_MAX:'API最大历史条数',
+  MEM_DIR:'记忆目录',MAX_SHORT_TERM:'短期记忆上限',MAX_LONG_TERM:'长期记忆上限',MAX_FACTS:'事实上限',MAX_CONVERSATION_SUMMARIES:'摘要上限',MAX_SHARED_MEMORIES:'共享记忆上限',MAX_EMOTIONAL_LOG:'情绪记录上限',
+  SUMMARY_TRIGGER_COUNT:'归纳触发条数',IMPORTANCE_DECAY_DAYS:'记忆衰减天数',RECALL_BOOST:'回忆增强系数',MIN_IMPORTANCE_TO_KEEP:'最低保留重要度',CLOSENESS_PER_MSG:'每条消息亲密度',CLOSENESS_MAX:'最大亲密度',
+  MEMORY_EMBEDDING_ENABLED:'语义检索',CLAUDE_MEMORY_ENABLED:'Claude记忆集成',CLAUDE_SYNC_ON_MESSAGE:'消息同步Claude',
+  HUMAN_DELAY_MIN:'拟人延迟最小(秒)',HUMAN_DELAY_MAX:'拟人延迟最大(秒)',BUBBLE_DELAY_MIN:'气泡间延迟最小',BUBBLE_DELAY_MAX:'气泡间延迟最大',
+  IMAGE_GEN_ENABLED:'AI生图',IMAGE_GEN_DEFAULT_MODEL:'生图默认模型',IMAGE_GEN_DAILY_LIMIT:'主人生图日限额',IMAGE_GEN_DAILY_LIMIT_CLOSE:'熟人生图日限额',
+  VOICE_ENABLED:'语音识别',TTS_ENABLED:'文字转语音',TTS_SPEED:'TTS语速',TTS_MAX_CHARS:'TTS最大字符',
+  WEB_SEARCH_ENABLED:'联网搜索',WEB_SEARCH_MAX_RESULTS:'搜索结果条数',MUSIC_ENABLED:'音乐功能',WEB_PAGE_ENABLED:'网页截图',DOC_GEN_ENABLED:'文档生成',DOC_GEN_THRESHOLD:'转文档长度阈值',
+  GROUP_BRAIN_ENABLED:'群聊语义大脑',GROUP_BRAIN_MAX_CONTEXT:'群聊裁判上下文',PROACTIVE_MAX_PER_DAY:'每日主动续聊上限',PROACTIVE_COOLDOWN_SECS:'主动发言冷却(秒)',
+  COLD_TIER_1:'轻度冷场阈值',COLD_TIER_2:'中度冷场阈值',COLD_TIER_3:'重度冷场阈值',COLD_SILENT_CHANCE:'重度冷场沉默概率',
+  DAILY_BRIEF_ENABLED:'每日播报',DAILY_BRIEF_HOUR:'播报时间(时)',DAILY_BRIEF_MINUTE:'播报时间(分)',
+};
+const CONFIG_SECTIONS = {
+  '基础配置':['BOT_NAME','MASTER_IDS','DEBOUNCE'],
+  '上下文':['MAX_CONTEXT','CONTEXT_TRIM_GAP','CONTEXT_COMPRESS_THRESHOLD','CONTEXT_COMPRESS_KEEP','API_HISTORY_MAX'],
+  '记忆系统':['SUMMARY_TRIGGER_COUNT','MAX_SHORT_TERM','MAX_LONG_TERM','MAX_FACTS','MAX_CONVERSATION_SUMMARIES','IMPORTANCE_DECAY_DAYS','RECALL_BOOST','MIN_IMPORTANCE_TO_KEEP','CLOSENESS_PER_MSG','CLOSENESS_MAX','MEMORY_EMBEDDING_ENABLED'],
+  '拟人延迟':['HUMAN_DELAY_MIN','HUMAN_DELAY_MAX','BUBBLE_DELAY_MIN','BUBBLE_DELAY_MAX'],
+  '群聊':['GROUP_BRAIN_ENABLED','GROUP_BRAIN_MAX_CONTEXT','PROACTIVE_MAX_PER_DAY','PROACTIVE_COOLDOWN_SECS','COLD_TIER_1','COLD_TIER_2','COLD_TIER_3','COLD_SILENT_CHANCE'],
+  '功能开关':['IMAGE_GEN_ENABLED','VOICE_ENABLED','TTS_ENABLED','WEB_SEARCH_ENABLED','MUSIC_ENABLED','WEB_PAGE_ENABLED','DOC_GEN_ENABLED','DAILY_BRIEF_ENABLED'],
+  'AI生图':['IMAGE_GEN_DEFAULT_MODEL','IMAGE_GEN_DAILY_LIMIT','IMAGE_GEN_DAILY_LIMIT_CLOSE'],
+  'TTS语音':['TTS_SPEED','TTS_MAX_CHARS'],
+  '联网搜索':['WEB_SEARCH_MAX_RESULTS'],
+  '文档':['DOC_GEN_THRESHOLD'],
+  '每日播报':['DAILY_BRIEF_HOUR','DAILY_BRIEF_MINUTE'],
+  'Claude集成':['CLAUDE_MEMORY_ENABLED','CLAUDE_SYNC_ON_MESSAGE'],
+};
+
+async function loadConfig() {
+  try {
+    const d = await get('/config');const cfg=d.config;
+    let html = '';
+    for(const [section,keys] of Object.entries(CONFIG_SECTIONS)){
+      html += `<h3 style="margin:20px 0 8px;color:var(--accent);font-size:14px;">${section}</h3>`;
+      for(const key of keys){
+        if(!(key in cfg)) continue;
+        const info=cfg[key];const val=info.value;const label=CONFIG_LABELS[key]||key;
+        const isBool=typeof val==='boolean';const isNum=typeof val==='number';
+        let input;
+        if(isBool) input=`<select onchange="saveConfig('${key}',this.value==='true')"><option value="true" ${val?'selected':''}>开启</option><option value="false" ${!val?'selected':''}>关闭</option></select>`;
+        else if(isNum) input=`<input type="number" value="${val}" onchange="saveConfig('${key}',parseFloat(this.value)||0)" style="max-width:120px">`;
+        else input=`<input value="${esc(String(val))}" onchange="saveConfig('${key}',this.value)" style="max-width:220px">`;
+        html+=`<div class="config-row"><span class="key">${label}</span><div class="val">${input}<span class="saved" id="saved-${key}"></span></div></div>`;
+      }
+    }
+    document.getElementById('config-list').innerHTML=html;
+  } catch(e){ toast('加载配置失败: '+e.message,'error'); }
+}
+async function saveConfig(key,value){try{await put('/config',{[key]:value});const el=document.getElementById('saved-'+key);if(el){el.textContent='✓';setTimeout(()=>el.textContent='',1500);}}catch(e){toast('保存失败','error');}}
+
+// ── Bot 控制 ──
+async function checkBotStatus() {
+  try {
+    const s = await get('/bot/status');
+    const dot = document.getElementById('status-dot');
+    const text = document.getElementById('status-text');
+    if (s.running) {
+      dot.style.background = 'var(--green)';
+      text.textContent = '运行中 (PID:' + s.pid + ')';
+    } else {
+      dot.style.background = 'var(--red)';
+      text.textContent = '已停止';
+    }
+  } catch(e) {
+    document.getElementById('status-dot').style.background = 'var(--yellow)';
+    document.getElementById('status-text').textContent = '连接中...';
+  }
+}
+
+async function botAction(action) {
+  try {
+    const r = await post('/bot/' + action);
+    toast(r.msg || (action + ' 完成'), r.ok ? 'success' : 'error');
+    setTimeout(checkBotStatus, 1500);
+  } catch(e) {
+    toast('操作失败: ' + e.message, 'error');
+  }
+}
+
+// ── 启动 ──
+checkBotStatus();
+setInterval(checkBotStatus, 10000);
+refreshDashboard();
+setInterval(refreshDashboard, 60000);
+</script>
+</body></html>

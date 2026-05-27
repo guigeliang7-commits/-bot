@@ -1,0 +1,27 @@
+# Environment - contains API keys
+.env
+.env.prod
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+dist/
+
+# Runtime data
+ruvector.db
+xiaooan.log
+local_images/
+memory_data/
+state_data/
+
+# IDE
+.vscode/
+.idea/
+
+# Backup & temp
+.backup_phase1/
+~$*
+*.bak
